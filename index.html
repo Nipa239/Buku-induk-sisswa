@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Buku Induk Siswa & Guru - Supabase</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #1d4ed8;
+      --primary-dark: #1e40af;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --ok: #15803d;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .badge {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: var(--text);
+    }
+    .badge.ok { background: #dcfce7; color: var(--ok); }
+    main { max-width: 1100px; margin: 24px auto; padding: 0 16px; display: grid; gap: 20px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    input, select, button {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 14px;
+    }
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { background: var(--primary-dark); }
+    button.secondary { background: #475569; }
+    button.danger { background: var(--danger); padding: 6px 10px; font-size: 12px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab-btn { background: #e2e8f0; color: var(--text); }
+    .tab-btn.active { background: var(--primary); color: #fff; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: left; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+    .msg { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h2 style="margin:0;">Buku Induk Siswa &amp; Guru</h2>
+      <small style="color:var(--muted);">UPTD SDN 239 INPRES NIPA • Siap GitHub Pages + Supabase</small>
+    </div>
+    <span id="statusBadge" class="badge">Mode Lokal (localStorage)</span>
+  </header>
+
+  <main>
+    <!-- Panel Koneksi Supabase -->
+    <section class="card">
+      <h3 style="margin-top:0;">Pengaturan Koneksi Supabase</h3>
+      <div class="grid">
+        <input id="sbUrl" type="url" placeholder="Supabase Project URL (https://xxx.supabase.co)" />
+        <input id="sbKey" type="password" placeholder="Supabase anon public key" />
+        <div style="display:flex; gap:8px;">
+          <button id="btnSaveConn" type="button">Simpan &amp; Hubungkan</button>
+          <button id="btnClearConn" type="button" class="secondary">Reset</button>
+        </div>
+      </div>
+      <div id="connMsg" class="msg">Jika kosong, aplikasi tetap berjalan menggunakan penyimpanan lokal browser.</div>
+    </section>
+
+    <!-- Data Utama -->
+    <section class="card">
+      <div class="tabs">
+        <button id="tabSiswa" class="tab-btn active" type="button">Data Siswa</button>
+        <button id="tabGuru" class="tab-btn" type="button">Data Guru</button>
+      </div>
+
+      <!-- Form Siswa -->
+      <form id="formSiswa" class="grid">
+        <input name="nisn" placeholder="NISN" required />
+        <input name="nama_lengkap" placeholder="Nama Lengkap Siswa" required />
+        <input name="rombel" placeholder="Rombel (mis. Kelas 5)" required />
+        <select name="jenis_kelamin">
+          <option value="L">Laki-laki (L)</option>
+          <option value="P">Perempuan (P)</option>
+        </select>
+        <input name="nama_ortu" placeholder="Nama Orang Tua/Wali" />
+        <button type="submit">+ Simpan Siswa</button>
+      </form>
+
+      <!-- Form Guru -->
+      <form id="formGuru" class="grid" style="display:none;">
+        <input name="nip_nuptk" placeholder="NIP / NUPTK" required />
+        <input name="nama_lengkap" placeholder="Nama Lengkap Guru" required />
+        <input name="jabatan" placeholder="Jabatan (mis. Wali Kelas)" required />
+        <input name="no_hp" placeholder="No. HP / WA" />
+        <button type="submit">+ Simpan Guru</button>
+      </form>
+
+      <div class="toolbar" style="margin-top:16px;">
+        <input id="searchInput" type="search" placeholder="Cari nama, NISN, NIP, atau rombel..." style="min-width:260px;" />
+        <button id="btnReload" type="button" class="secondary">Muat Ulang</button>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table>
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div id="dataMsg" class="msg"></div>
+    </section>
+  </main>
+
+  <script>
+    const CONN_KEY = 'buku_induk_sb_conn_v1';
+    const LOCAL_KEY = 'buku_induk_local_v1';
+
+    let activeTab = 'siswa';
+    let supabaseClient = null;
+    let cacheData = { siswa: [], guru: [] };
+
+    const el = (id) => document.getElementById(id);
+
+    function getConn() {
+      try { return JSON.parse(localStorage.getItem(CONN_KEY) || '{}'); }
+      catch { return {}; }
+    }
+
+    function getLocalData() {
+      try {
+        const d = JSON.parse(localStorage.getItem(LOCAL_KEY) || '{}');
+        return { siswa: d.siswa || [], guru: d.guru || [] };
+      } catch {
+        return { siswa: [], guru: [] };
+      }
+    }
+
+    function saveLocalData(data) {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(data));
+    }
+
+    function initSupabase() {
+      const { url, key } = getConn();
+      el('sbUrl').value = url || '';
+      el('sbKey').value = key || '';
+
+      if (url && key && window.supabase) {
+        supabaseClient = window.supabase.createClient(url, key);
+        el('statusBadge').textContent = 'Terhubung Supabase';
+        el('statusBadge').classList.add('ok');
+        el('connMsg').textContent = 'Sinkronisasi cloud aktif.';
+      } else {
+        supabaseClient = null;
+        el('statusBadge').textContent = 'Mode Lokal (localStorage)';
+        el('statusBadge').classList.remove('ok');
+        el('connMsg').textContent = 'Menggunakan penyimpanan lokal browser.';
+      }
+    }
+
+    async function loadAll() {
+      if (supabaseClient) {
+        const [resSiswa, resGuru] = await Promise.all([
+          supabaseClient.from('siswa').select('*').order('created_at', { ascending: false }),
+          supabaseClient.from('guru').select('*').order('created_at', { ascending: false })
+        ]);
+
+        if (resSiswa.error || resGuru.error) {
+          el('dataMsg').textContent = 'Gagal memuat dari Supabase: ' + (resSiswa.error?.message || resGuru.error?.message);
+          cacheData = getLocalData();
+        } else {
+          cacheData = { siswa: resSiswa.data || [], guru: resGuru.data || [] };
+          el('dataMsg').textContent = `Total ${activeTab}: ${cacheData[activeTab].length} data (Supabase).`;
+        }
+      } else {
+        cacheData = getLocalData();
+        el('dataMsg').textContent = `Total ${activeTab}: ${cacheData[activeTab].length} data (Lokal).`;
+      }
+      renderTable();
+    }
+
+    function renderTable() {
+      const q = el('searchInput').value.trim().toLowerCase();
+      const rows = (cacheData[activeTab] || []).filter((item) =>
+        Object.values(item).some((v) => String(v || '').toLowerCase().includes(q))
+      );
+
+      if (activeTab === 'siswa') {
+        el('tableHead').innerHTML = '<tr><th>NISN</th><th>Nama</th><th>Rombel</th><th>JK</th><th>Orang Tua</th><th>Aksi</th></tr>';
+        el('tableBody').innerHTML = rows.map((r) => `
+          <tr>
+            <td>${escapeHtml(r.nisn)}</td>
+            <td>${escapeHtml(r.nama_lengkap)}</td>
+            <td>${escapeHtml(r.rombel)}</td>
+            <td>${escapeHtml(r.jenis_kelamin || '-')}</td>
+            <td>${escapeHtml(r.nama_ortu || '-')}</td>
+            <td><button class="danger" onclick="deleteRow('siswa', '${r.id}')">Hapus</button></td>
+          </tr>
+        `).join('') || '<tr><td colspan="6">Belum ada data siswa.</td></tr>';
+      } else {
+        el('tableHead').innerHTML = '<tr><th>NIP/NUPTK</th><th>Nama</th><th>Jabatan</th><th>No. HP</th><th>Aksi</th></tr>';
+        el('tableBody').innerHTML = rows.map((r) => `
+          <tr>
+            <td>${escapeHtml(r.nip_nuptk)}</td>
+            <td>${escapeHtml(r.nama_lengkap)}</td>
+            <td>${escapeHtml(r.jabatan)}</td>
+            <td>${escapeHtml(r.no_hp || '-')}</td>
+            <td><button class="danger" onclick="deleteRow('guru', '${r.id}')">Hapus</button></td>
+          </tr>
+        `).join('') || '<tr><td colspan="5">Belum ada data guru.</td></tr>';
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    window.deleteRow = async function(table, id) {
+      if (!confirm('Hapus data ini?')) return;
+      if (supabaseClient) {
+        const { error } = await supabaseClient.from(table).delete().eq('id', id);
+        if (error) return alert('Gagal hapus: ' + error.message);
+        await loadAll();
+      } else {
+        const local = getLocalData();
+        local[table] = local[table].filter((x) => String(x.id) !== String(id));
+        saveLocalData(local);
+        await loadAll();
+      }
+    };
+
+    el('btnSaveConn').addEventListener('click', async () => {
+      const url = el('sbUrl').value.trim();
+      const key = el('sbKey').value.trim();
+      localStorage.setItem(CONN_KEY, JSON.stringify({ url, key }));
+      initSupabase();
+      await loadAll();
+    });
+
+    el('btnClearConn').addEventListener('click', async () => {
+      localStorage.removeItem(CONN_KEY);
+      initSupabase();
+      await loadAll();
+    });
+
+    el('tabSiswa').addEventListener('click', () => {
+      activeTab = 'siswa';
+      el('tabSiswa').classList.add('active');
+      el('tabGuru').classList.remove('active');
+      el('formSiswa').style.display = 'grid';
+      el('formGuru').style.display = 'none';
+      loadAll();
+    });
+
+    el('tabGuru').addEventListener('click', () => {
+      activeTab = 'guru';
+      el('tabGuru').classList.add('active');
+      el('tabSiswa').classList.remove('active');
+      el('formGuru').style.display = 'grid';
+      el('formSiswa').style.display = 'none';
+      loadAll();
+    });
+
+    el('formSiswa').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const payload = Object.fromEntries(fd.entries());
+
+      if (supabaseClient) {
+        const { error } = await supabaseClient.from('siswa').insert(payload);
+        if (error) return alert('Gagal simpan siswa: ' + error.message);
+      } else {
+        const local = getLocalData();
+        local.siswa.unshift({ id: crypto.randomUUID(), ...payload });
+        saveLocalData(local);
+      }
+      e.target.reset();
+      await loadAll();
+    });
+
+    el('formGuru').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const payload = Object.fromEntries(fd.entries());
+
+      if (supabaseClient) {
+        const { error } = await supabaseClient.from('guru').insert(payload);
+        if (error) return alert('Gagal simpan guru: ' + error.message);
+      } else {
+        const local = getLocalData();
+        local.guru.unshift({ id: crypto.randomUUID(), ...payload });
+        saveLocalData(local);
+      }
+      e.target.reset();
+      await loadAll();
+    });
+
+    el('searchInput').addEventListener('input', renderTable);
+    el('btnReload').addEventListener('click', loadAll);
+
+    initSupabase();
+    loadAll();
+  </script>
+</body>
+</html>
